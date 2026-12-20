@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>集装箱助手 · Container Helper</title>
+  <meta name="description" content="免费、离线的 iOS / iPadOS 冷箱、危险品与全船积载查看工具。导入 Excel 配载表或 BAPLIE 报文，在贝位平面图上看清箱位。" />
+  <link rel="icon" href="assets/app-icon-light.png" />
+  <link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <div class="brand">
+        <img src="assets/app-icon-light.png" alt="集装箱助手 App 图标" />
+        <span>集装箱助手 · Container Helper</span>
+      </div>
+      <h1>冷箱、危险品与全船积载，<br />一屏看清。</h1>
+      <p class="lead">导入 Excel 配载表或 BAPLIE 报文，在贝位平面图上看清每个箱位。免费、离线，数据只存本机。</p>
+      <div class="badges">
+        <span>iPhone / iPad</span>
+        <span>iOS / iPadOS 18.0+</span>
+        <span>无账号</span>
+        <span>无广告</span>
+      </div>
+    </div>
+  </header>
+  <nav class="topnav" aria-label="页面导航">
+    <div class="wrap">
+      <a href="#features">功能</a>
+      <a href="#preview">界面</a>
+      <a href="#privacy">数据与隐私</a>
+      <a href="support.html">支持</a>
+      <a href="privacy.html">隐私政策</a>
+      <a href="https://github.com/RalphRen/Container-Helper">GitHub</a>
+    </div>
+  </nav>
+  <main class="wrap">
+    <section id="features">
+      <h2>两种视图，覆盖日常积载核对</h2>
+      <div class="cards">
+        <article class="card">
+          <h3>特殊箱</h3>
+          <p>查看冷箱温度、通风、舱位和危险品信息。修改温度与舱位后自动留痕，舱位冲突会给出提示。</p>
+        </article>
+        <article class="card">
+          <h3>全船集装箱</h3>
+          <p>导入 BAPLIE 1.x / 2.x / 3.x，查看全船 Bay 组缩略图；按装港、卸港、冷箱或危险品筛选。</p>
+        </article>
+        <article class="card">
+          <h3>离线与隐私</h3>
+          <p>无需账号，无广告、无第三方统计 SDK。导入的数据与修改记录只保存在本机。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="preview">
+      <h2>界面预览</h2>
+      <div class="shot-row">
+        <figure class="shot">
+          <img src="screenshots/store/01-special-list.png" alt="特殊箱列表界面" loading="lazy" />
+          <figcaption>特殊箱列表</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/store/02-bay-plan.png" alt="贝位平面图界面" loading="lazy" />
+          <figcaption>贝位平面图</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="screenshots/store/05-fullship-overview.png" alt="全船集装箱缩略图界面" loading="lazy" />
+          <figcaption>全船集装箱总览</figcaption>
+        </figure>
+      </div>
+      <p class="muted">页面中的箱号、温度与数量均为虚构演示数据。</p>
+    </section>
+
+    <section id="privacy" class="panel">
+      <h2>数据与隐私</h2>
+      <p>集装箱助手完全离线运行，不需要注册或登录，不收集任何个人数据。导入的 Excel、BAPLIE 文件与修改记录只保存在你的设备上。</p>
+      <p><a href="privacy.html">查看隐私政策</a> · <a href="support.html">使用与支持</a></p>
+    </section>
+
+    <hr />
+    <p><a class="button" href="https://github.com/RalphRen/Container-Helper">在 GitHub 查看项目</a> <a class="button secondary" href="support.html">使用与支持</a></p>
+    <p class="muted">本应用用于配载信息的辅助查看与记录，不替代船方配载软件、码头系统或正式积载图。实际作业请以正式文件为准。</p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>© 2026 Container Helper</span>
+      <span><a href="privacy.html">隐私政策</a> · <a href="support.html">支持</a></span>
+    </div>
+  </footer>
+</body>
+</html>

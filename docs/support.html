@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>支持 · 集装箱助手</title>
+  <link rel="icon" href="assets/app-icon-light.png" />
+  <link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+  <nav class="topnav" aria-label="页面导航">
+    <div class="wrap"><a href="index.html">集装箱助手</a><a href="support.html">支持</a><a href="privacy.html">隐私政策</a></div>
+  </nav>
+  <main class="wrap">
+    <article class="panel">
+      <h1>集装箱助手 · 支持</h1>
+      <p class="muted">适用于 iPhone 与 iPad · iOS / iPadOS 18.0 或更高版本</p>
+      <p>遇到问题时，请先查看下面的常见问题。仍然无法解决时，欢迎来信：<a href="mailto:renzhaoqing@outlook.com">renzhaoqing@outlook.com</a>，或在 <a href="https://github.com/RalphRen/Container-Helper/issues">GitHub Issues</a> 提交问题。</p>
+
+      <h2>如何导入数据？</h2>
+      <details open>
+        <summary>导入冷箱「装船检查表」</summary>
+        <p>打开「特殊箱列表」，点击左上角的导入按钮，选择包含「装船检查表」工作表的 <code>.xlsx</code> 文件。支持箱号、位置、设定温度、通风等列。</p>
+      </details>
+      <details>
+        <summary>导入危险品「危险货物检查记录」</summary>
+        <p>同样从「特殊箱列表」左上角导入，选择包含「危险货物检查记录」工作表的 <code>.xlsx</code>。需包含积载位置、箱主码、序列号、UN NO./IMO CLASS 与装港 / 卸港。</p>
+      </details>
+      <details>
+        <summary>如何导入全船冷箱清单？</summary>
+        <p>在「特殊箱列表」长按左上角导入按钮约 0.5 秒，在确认弹窗中点「确认」，然后选择包含「冷箱」工作表的 <code>.xlsx</code>。该入口会按数据扩展特殊箱的船型布局。</p>
+      </details>
+      <details>
+        <summary>如何导入全船 BAPLIE 报文？</summary>
+        <p>切换到「全船集装箱」视图，点击左上角导入按钮，选择 <code>.edi</code> 文件。支持 UN/EDIFACT BAPLIE 1.x、2.x、3.x。文件选择器只接受 <code>.edi</code> 扩展名。</p>
+      </details>
+      <details>
+        <summary>为什么打开「全船集装箱」是空的？</summary>
+        <p>全新安装默认显示「全船集装箱」的空状态。点击右上角的视图切换按钮进入「特殊箱列表」，即可看到内置的 15 条示例冷箱。</p>
+      </details>
+      <details>
+        <summary>提示「未找到工作表」怎么办？</summary>
+        <p>普通导入需要包含表名完全一致的「装船检查表」或「危险货物检查记录」工作表；「冷箱」清单请通过长按导入按钮的入口导入。只支持 <code>.xlsx</code>，不支持旧版 <code>.xls</code>。同一个工作簿若同时包含冷箱与危险品工作表，会优先读取「装船检查表」，两类数据建议分开导入。</p>
+      </details>
+      <details>
+        <summary>导入会覆盖哪些数据？</summary>
+        <p>「装船检查表」会替换特殊箱冷箱，并清空特殊箱危险品与修改记录；危险品表只替换危险品列表；BAPLIE 只替换全船集装箱数据。导入结果弹窗会提示成功数量与重复项跳过数量。</p>
+      </details>
+
+      <h2>审核 / 测试用演示文件</h2>
+      <p>以下文件全部为虚构演示数据，可直接下载后用系统文件选择器导入：</p>
+      <ul>
+        <li><a href="samples/demo-loading-check-sheet.xlsx">demo-loading-check-sheet.xlsx</a> — 「装船检查表」，32 条冷箱</li>
+        <li><a href="samples/demo-dangerous-goods-check-record.xlsx">demo-dangerous-goods-check-record.xlsx</a> — 「危险货物检查记录」，5 条危险品</li>
+        <li><a href="samples/demo-reefer-list.xlsx">demo-reefer-list.xlsx</a> — 「冷箱」清单，32 条冷箱（长按导入入口）</li>
+        <li><a href="samples/demo-baplie.edi">demo-baplie.edi</a> — BAPLIE 2.x 报文，14 条全船集装箱</li>
+      </ul>
+      <p class="note">建议顺序：先导入装船检查表，再导入危险货物检查记录。BAPLIE 导入后默认按报文头 <code>LOC+5</code> 的 SGSIN 筛选，可将「装港 POL」改为「全部」查看所有测试箱。</p>
+
+      <h2>数据会上传吗？如何清理？</h2>
+      <p>不会。应用完全离线，导入的数据与修改记录只保存在本机。修改记录可在应用内「修改记录」页一键清空；卸载应用会清除全部本地数据。</p>
+
+      <h2>功能与限制</h2>
+      <p>冷箱详情可修改温度与 Bay / Row / Tier；通风为只读字段。危险品信息与全船集装箱为只读展示。本应用用于配载信息的辅助查看与记录，不替代船方配载软件、码头系统或正式积载图。</p>
+      <p class="muted">最后更新：2026 年 12 月 20 日</p>
+    </article>
+  </main>
+  <footer><div class="wrap"><span>© 2026 Container Helper</span><span><a href="index.html">首页</a> · <a href="privacy.html">隐私政策</a></span></div></footer>
+</body>
+</html>

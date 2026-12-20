@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/app-icon.png" width="140" alt="集装箱助手 App 图标" />
+  <img src="docs/assets/app-icon.jpeg" width="140" alt="集装箱助手 App 图标" />
 
   <h1>集装箱助手 <sub>Container Helper</sub></h1>
 
@@ -146,6 +146,7 @@ ContainerHelper/
 ContainerHelperTests/              # 单元测试
 ContainerHelperUITests/            # UI 启动测试
 ContainerHelper.xcodeproj/
+docs/                              # GitHub Pages 公开页、公开截图与演示文件
 ```
 
 - `BAPLIEReader` 把 EDI 文本解析为 `BAPLIEParseResult`（版本、离港地与 `[ShipContainer]`），处理 UNA 分隔符、转义符、BOM、1.x / 2.x / 3.x 的定位限定符差异。
