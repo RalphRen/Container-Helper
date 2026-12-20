@@ -36,4 +36,18 @@ struct ContainerHelperTests {
         #expect(layout.containerSize(bay: "00") == .invalid)
         #expect(layout.containerSize(bay: "x") == .invalid)
     }
+
+    @Test func adaptiveThumbnailColumnWidth() {
+        // 21 列、可用 163pt：9pt 固定列宽会溢出，必须压缩到 163 / 21 ≈ 7.76pt
+        let width = ShipStowageGrid.thumbnailColumnWidth(availableWidth: 163, columnCount: 21)
+        #expect(abs(Double(width) - 163.0 / 21.0) < 0.0001)
+        #expect(width * 21 <= 163)
+
+        // 列数较少时不超过原来的 9pt 上限
+        #expect(ShipStowageGrid.thumbnailColumnWidth(availableWidth: 163, columnCount: 13) == 9)
+
+        // 尚未量到宽度或列数为 0 时回退固定列宽
+        #expect(ShipStowageGrid.thumbnailColumnWidth(availableWidth: 0, columnCount: 21) == 9)
+        #expect(ShipStowageGrid.thumbnailColumnWidth(availableWidth: 163, columnCount: 0) == 9)
+    }
 }

@@ -54,8 +54,19 @@ struct ShipStowageGrid: View {
     let showsFortyAsX: Bool
     /// true = 详情（显示坐标轴标签与箱号）；false = 缩略图（纯色块）
     var showsText: Bool = false
+    /// 缩略图的可用总宽度（由上层 LazyVGrid 量得后传入）；nil / 0 时退回固定 9pt 列宽
+    var thumbnailAvailableWidth: CGFloat? = nil
 
-    private var cellWidth: CGFloat { showsText ? 40 : 9 }
+    /// 缩略图列宽：不超过原来的 9pt，列数多时压缩到可用宽度内，避免溢出相邻卡片
+    static func thumbnailColumnWidth(availableWidth: CGFloat, columnCount: Int) -> CGFloat {
+        guard availableWidth > 0, columnCount > 0 else { return 9 }
+        return min(9, availableWidth / CGFloat(columnCount))
+    }
+
+    private var cellWidth: CGFloat {
+        showsText ? 40 : Self.thumbnailColumnWidth(availableWidth: thumbnailAvailableWidth ?? 0,
+                                                 columnCount: store.shipRowNumbers.count)
+    }
     private var cellHeight: CGFloat { showsText ? 28 : 11 }
     private var labelWidth: CGFloat { showsText ? 26 : 0 }
 
@@ -305,6 +316,11 @@ struct ShipStowageGrid: View {
 struct ShipThumbnail: View {
     @Environment(ReeferStore.self) private var store
     let group: BayGroup
+    /// 网格实测的单列宽度（由上层 LazyVGrid 的 onGeometryChange 量得）
+    let columnWidth: CGFloat
+
+    /// 扣掉左右各 8pt 内边距后可画缩略图的宽度
+    private var thumbnailAvailableWidth: CGFloat { max(columnWidth - 16, 0) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -317,11 +333,14 @@ struct ShipThumbnail: View {
                     .foregroundStyle(.secondary)
             }
             if store.isShipSpecial(group) {
-                ShipStowageGrid(bay: group.fortyFootBay, fortyFootBay: group.fortyFootBay, showsFortyAsX: false)
+                ShipStowageGrid(bay: group.fortyFootBay, fortyFootBay: group.fortyFootBay, showsFortyAsX: false,
+                                thumbnailAvailableWidth: thumbnailAvailableWidth)
             } else {
                 VStack(alignment: .leading, spacing: 4) {
-                    ShipStowageGrid(bay: group.twentyFootBayA, fortyFootBay: group.fortyFootBay, showsFortyAsX: true)
-                    ShipStowageGrid(bay: group.twentyFootBayB, fortyFootBay: group.fortyFootBay, showsFortyAsX: false)
+                    ShipStowageGrid(bay: group.twentyFootBayA, fortyFootBay: group.fortyFootBay, showsFortyAsX: true,
+                                    thumbnailAvailableWidth: thumbnailAvailableWidth)
+                    ShipStowageGrid(bay: group.twentyFootBayB, fortyFootBay: group.fortyFootBay, showsFortyAsX: false,
+                                    thumbnailAvailableWidth: thumbnailAvailableWidth)
                 }
             }
         }
@@ -342,11 +361,17 @@ struct FullShipOverviewView: View {
     @State private var importAlertMessage = ""
     @State private var isShowingFilterBar = false
     @State private var listSheet: FullShipListKind? = nil
+    @State private var shipGridWidth: CGFloat = 0
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 12),
-        GridItem(.flexible(), spacing: 12),
-    ]
+    /// 卡片之间的间距（原 12pt，缩小到 8pt）
+    private static let cardSpacing: CGFloat = 8
+
+    private var columns: [GridItem] {
+        [
+            GridItem(.flexible(), spacing: Self.cardSpacing),
+            GridItem(.flexible(), spacing: Self.cardSpacing),
+        ]
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -420,13 +445,19 @@ struct FullShipOverviewView: View {
             if store.shipGroups.isEmpty {
                 emptyFilterResult
             } else {
-                LazyVGrid(columns: columns, spacing: 12) {
+                let columnWidth = max((shipGridWidth - Self.cardSpacing) / 2, 0)
+                LazyVGrid(columns: columns, spacing: Self.cardSpacing) {
                     ForEach(store.shipGroups) { group in
                         NavigationLink(value: group) {
-                            ShipThumbnail(group: group)
+                            ShipThumbnail(group: group, columnWidth: columnWidth)
                         }
                         .buttonStyle(.plain)
                     }
+                }
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.width
+                } action: { newWidth in
+                    shipGridWidth = newWidth
                 }
                 .padding(.horizontal)
                 .padding(.top, 12)
