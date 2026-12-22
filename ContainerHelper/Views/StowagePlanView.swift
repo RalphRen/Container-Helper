@@ -306,21 +306,14 @@ struct GroupContainerRow: View {
     }
 
     private var sizeBadge: some View {
-        // M9：按尺寸分类显示，无效贝位不再被当作 20 尺
+        // M9：按尺寸分类显示，无效贝位不再被当作 20 尺；文字统一用 ContainerSize.label
         let size = store.layout.containerSize(bay: container.bay)
-        let text: String
-        let color: Color
-        switch size {
-        case .fortyFoot: text = "40 尺"; color = .purple
-        case .twentyFoot: text = "20 尺"; color = .blue
-        case .invalid: text = "未知"; color = .gray
-        }
-        return Text(text)
+        return Text(size.label)
             .font(.caption2.weight(.semibold))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(color.opacity(0.15), in: Capsule())
-            .foregroundStyle(color)
+            .background(size.color.opacity(0.15), in: Capsule())
+            .foregroundStyle(size.color)
     }
 }
 

@@ -504,7 +504,7 @@ enum ReeferImporter {
     }
 
     /// R3：通用冷箱行解析（列索引可配置）；
-    /// 位置统一由 StowagePosition 解析校验（5–6 位纯数字），异常行跳过。
+    /// 位置统一由 StowagePosition 解析校验（5–7 位纯数字），异常行跳过。
     private static func parseReeferRows(cells: [[String?]],
                                         layout: SheetLayout<ReeferField>) -> [ReeferContainer] {
         let columns = layout.resolveColumns(cells: cells)
@@ -581,7 +581,7 @@ enum DangerousImporter {
             let port = cell(row, portColumn)
 
             let number = owner + serial
-            // L6：跳过表头、空行与合计行：必须有箱号且积载位置为 5/6 位纯数字
+            // L6：跳过表头、空行与合计行：必须有箱号且积载位置为 5–7 位纯数字
             guard !number.isEmpty else { continue }
             guard let parsedPosition = StowagePosition(parsing: position),
                   Int(position) ?? 0 > 0 else { continue }

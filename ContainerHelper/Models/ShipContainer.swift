@@ -51,15 +51,8 @@ struct ShipContainer: PositionedContainer, Codable, Hashable, Sendable {
         self.unNoImoClass = unNoImoClass
     }
 
-    /// 尺寸代码：20 / 40 / 45，由 ISO 类型首位推导；识别不出时为空
-    var sizeCode: String {
-        switch isoType.first {
-        case "2": return "20"
-        case "4": return "40"
-        case "L", "l": return "45"
-        default: return ""
-        }
-    }
+    /// 尺寸分类：ISO 类型优先，缺失时按贝位兜底（统一经 ContainerSize.resolve）
+    var size: ContainerSize { ContainerSize.resolve(isoType: isoType, bay: bay) }
 
     /// 是否冷箱：有设定温度，或 ISO 类型第 3 位为 R（冷藏）
     var isReefer: Bool {

@@ -121,21 +121,10 @@ struct ShipLayout: Codable, Equatable {
         (0..<max(deckTierCount, 0)).reversed().map { String(format: "%02d", deckStartTier + $0 * 2) }
     }
 
-    /// 容器尺寸分类（M9）：显式区分 20 尺 / 40 尺 / 无效，
+    /// 容器尺寸分类（M9）：统一走顶层 ContainerSize，按贝位奇偶推导，
     /// 避免把 00、过道贝位（4 的倍数）或解析错误位置统计成 20 尺箱。
-    enum ContainerSize: Equatable {
-        case twentyFoot
-        case fortyFoot
-        case invalid
-    }
-
     func containerSize(bay: String) -> ContainerSize {
-        guard let n = Int(bay), n > 0 else { return .invalid }
-        switch n % 4 {
-        case 1, 3: return .twentyFoot
-        case 2: return .fortyFoot
-        default: return .invalid
-        }
+        ContainerSize.fromBay(bay)
     }
 
     /// 是否为 40 尺贝位（02、06、10…）
@@ -153,8 +142,10 @@ struct ShipLayout: Codable, Equatable {
         specialBays.contains(Int(group.fortyFootBay) ?? -1)
     }
 
-    /// 根据贝位编号求其所属贝位组序号（01/02/03 → 1，05/06/07 → 2 …）
-    func groupIndex(forBay bay: String) -> Int {
-        ((Int(bay) ?? 0) + 3) / 4
+    /// 根据贝位编号求其所属贝位组序号（01/02/03 → 1，05/06/07 → 2 …）。
+    /// 非法贝位（非数字、0、4 的倍数过道贝位）返回 nil。
+    func groupIndex(forBay bay: String) -> Int? {
+        guard let n = Int(bay), n > 0, n % 4 != 0 else { return nil }
+        return (n + 3) / 4
     }
 }

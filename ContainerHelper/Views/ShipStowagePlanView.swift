@@ -162,18 +162,18 @@ struct ShipContainerRow: View {
                     .foregroundStyle(.red)
             }
             if container.isReefer {
-                Text(container.sizeCode + "尺")
+                Text(container.size.label)
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Color.purple.opacity(0.15), in: Capsule())
-                    .foregroundStyle(.purple)
+                    .background(container.size.color.opacity(0.15), in: Capsule())
+                    .foregroundStyle(container.size.color)
                 if let temp = container.temperature {
                     Text(String(format: "%.1f°C", temp))
                         .font(.subheadline.monospacedDigit())
                 }
-            } else if !container.sizeCode.isEmpty {
-                Text(container.sizeCode + "尺")
+            } else if container.size != .unknown {
+                Text(container.size.label)
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)

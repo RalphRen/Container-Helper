@@ -319,38 +319,45 @@ final class ReeferStore {
     // MARK: - 修改
 
     /// 更新某个冷箱的温度与舱位；如有变化则记录日志并持久化。
-    /// S7：舱位与其它冷箱冲突时仅提示、不拒绝修改；仅箱号不存在时拒绝更新。
+    /// S7：舱位与其它冷箱冲突时仅提示、不拒绝修改；箱号不存在或位置非法时拒绝更新。
     @discardableResult
     func updateContainer(number: String, bay: String, row: String, tier: String,
                          temperature: Double?) -> ContainerUpdateResult {
         guard let index = containers.firstIndex(where: { $0.containerNumber == number }) else {
             return .failed("未找到箱号 \(number)，更新已取消")
         }
+        // N2：数据层统一严格校验并归一化，防止无效位置绕过 UI 写入
+        guard let position = StowagePosition(validatingBay: bay, row: row, tier: tier) else {
+            return .failed("位置无效：Bay \(bay) 列 \(row) 层 \(tier)")
+        }
+        let nb = position.bay
+        let nr = position.row
+        let nt = position.tier
         let old = containers[index]
 
         // S7：舱位冲突仅提示，不拒绝修改
         var warning: String?
-        if old.bay != bay || old.row != row || old.tier != tier {
+        if old.bay != nb || old.row != nr || old.tier != nt {
             if let conflict = containers.first(where: {
-                $0.containerNumber != number && $0.bay == bay && $0.row == row && $0.tier == tier
+                $0.containerNumber != number && $0.bay == nb && $0.row == nr && $0.tier == nt
             }) {
-                warning = "舱位 \(bay)\(row)\(tier) 已被箱号 \(conflict.containerNumber) 占用"
+                warning = "舱位 \(nb)\(nr)\(nt) 已被箱号 \(conflict.containerNumber) 占用"
             }
         }
 
         var changes: [String] = []
-        if old.bay != bay { changes.append("Bay \(old.bay) → \(bay)") }
-        if old.row != row { changes.append("列 \(old.row) → \(row)") }
-        if old.tier != tier { changes.append("层 \(old.tier) → \(tier)") }
+        if old.bay != nb { changes.append("Bay \(old.bay) → \(nb)") }
+        if old.row != nr { changes.append("列 \(old.row) → \(nr)") }
+        if old.tier != nt { changes.append("层 \(old.tier) → \(nt)") }
         if old.temperature != temperature {
             changes.append("温度 \(Self.tempString(old.temperature)) → \(Self.tempString(temperature))")
         }
         guard !changes.isEmpty else { return .success }
 
         var updated = old
-        updated.bay = bay
-        updated.row = row
-        updated.tier = tier
+        updated.bay = nb
+        updated.row = nr
+        updated.tier = nt
         updated.temperature = temperature
         containers[index] = updated
         // 编辑任意冷箱即视为用户数据，退出演示态
@@ -415,7 +422,7 @@ final class ReeferStore {
         var newLayout = layout
 
         // 贝位组数：覆盖最大贝位
-        let maxGroup = newContainers.map { layout.groupIndex(forBay: $0.bay) }.max() ?? layout.bayGroupCount
+        let maxGroup = newContainers.compactMap { layout.groupIndex(forBay: $0.bay) }.max() ?? layout.bayGroupCount
         newLayout.bayGroupCount = max(newLayout.bayGroupCount, maxGroup)
 
         // 列数：覆盖最大 row（rowCount 为奇数、含 00 列）
@@ -611,11 +618,11 @@ struct ShipOverviewLayout {
     static let empty = ShipOverviewLayout()
 
     static func build(from containers: [ShipContainer],
-                      groupIndex: (String) -> Int,
+                      groupIndex: (String) -> Int?,
                       hatchTier: Int) -> ShipOverviewLayout {
         var result = ShipOverviewLayout()
 
-        let groupIndices = Set(containers.map { groupIndex($0.bay) }).sorted()
+        let groupIndices = Set(containers.compactMap { groupIndex($0.bay) }).sorted()
         result.groups = groupIndices.map { BayGroup(index: $0) }
 
         let rows = containers.map { Int($0.row) ?? 0 }

@@ -306,7 +306,7 @@ struct ShipStowageGrid: View {
     /// 着色优先级：危险品红 > 冷箱蓝/紫 > 干箱灰
     private func shipCellColor(_ container: ShipContainer) -> Color {
         if container.isDangerous { return .red }
-        if container.isReefer { return container.sizeCode == "40" ? .purple : .blue }
+        if container.isReefer { return container.size.color }
         return Color(uiColor: .systemGray3)
     }
 }

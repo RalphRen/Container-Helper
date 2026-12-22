@@ -45,6 +45,7 @@
 
 - 导入扩展名为 `.edi` 的 UN/EDIFACT BAPLIE 1.x / 2.x / 3.x 报文，自动识别版本与分隔符，解析箱号、ISO 类型、舱位、装卸港、设定温度及 DGS 危险品信息。
 - 根据导入数据自适应生成 Bay 组、列和层：两列缩略图总览，点入后查看带坐标与箱号后五位的完整网格。
+- 贝位支持 1–3 位编号（如 `05`、`101`）；导入与手动修改都会严格校验位置，非法位置会被拒绝或跳过。
 - 支持装港 POL、卸港 POD、仅冷箱、仅危险品筛选；报文头 `LOC+5` 的离港地若出现在 POL 选项中，启动时默认筛选该港。
 - 底部统计总箱数、冷箱数与危险品数；点按「冷箱」或「危险品」可打开当前筛选下的全船清单，冷箱清单还可筛选去除空箱。
 - 可将当前可见的冷箱导入特殊箱列表（会覆盖特殊箱冷箱，并清空危险品与修改记录）。
@@ -116,6 +117,7 @@ ContainerHelper/
 │   ├── DangerousContainer.swift
 │   ├── ShipLayout.swift
 │   ├── StowagePosition.swift
+│   ├── ContainerSize.swift
 │   └── ModificationRecord.swift
 ├── Services/
 │   ├── BAPLIEReader.swift          # BAPLIE 解析器
@@ -132,7 +134,7 @@ docs/                              # GitHub Pages 公开页、公开截图与演
 - `BAPLIEReader` 把 EDI 文本解析为 `BAPLIEParseResult`（版本、离港地与 `[ShipContainer]`），处理 UNA 分隔符、转义符、BOM、1.x / 2.x / 3.x 的定位限定符差异。
 - `XLSXReader` 不依赖第三方库，直接解包 ZIP、读取 sharedStrings 与 inlineStr 单元格，再按工作表布局把行映射为冷箱 / 危险品 / 冷箱清单模型；同时限制单条目 256 MB 和工作表 200 万个单元格。
 - `ReeferStore` 是单一数据源：维护按舱位索引的字典与全船布局缓存，解析导入结果、去重、更新修改记录，并把完整状态写成一个 JSON 快照存到 `UserDefaults`（键 `specialCargoState.v1`）。
-- 全船缩略图使用 SwiftUI `Canvas` 绘制；不同视图共享 `StowagePosition` 与 `ShipLayout` 的校验和编号规则。
+- 全船缩略图使用 SwiftUI `Canvas` 绘制；不同视图共享 `StowagePosition`、`ShipLayout` 与 `ContainerSize` 的校验、编号与尺寸判定规则。
 
 ```mermaid
 flowchart LR
@@ -154,7 +156,7 @@ flowchart LR
 
 ## 测试
 
-测试位于 `ContainerHelperTests/` 与 `ContainerHelperUITests/`：覆盖位置字符串解析与校验、20 / 40 尺分类，以及应用启动与启动性能。
+测试位于 `ContainerHelperTests/` 与 `ContainerHelperUITests/`：覆盖位置字符串解析与严格校验（含三位数 Bay）、20 / 40 / 45 尺分类，以及应用启动与启动性能。
 
 ```bash
 xcodebuild test \

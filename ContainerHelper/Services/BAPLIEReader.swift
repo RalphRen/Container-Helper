@@ -261,9 +261,8 @@ enum BAPLIEReader {
         } else {
             return nil
         }
-        // N1：拒绝非纯 ASCII 数字的位置，避免被 StowagePosition 静默补零成 "00"
-        guard StowagePosition.isValid(bay: bay, row: row, tier: tier) else { return nil }
-        return StowagePosition(bay: bay, row: row, tier: tier)
+        // N1：统一经 StowagePosition 严格入口校验并归一化，非法位置返回 nil
+        return StowagePosition(validatingBay: bay, row: row, tier: tier)
     }
 
     // MARK: - 字段回填

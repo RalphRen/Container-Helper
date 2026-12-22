@@ -118,8 +118,9 @@ struct BayListView: View {
             Text("尚未导入特殊箱数据")
                 .font(.headline)
             VStack(spacing: 6) {
-                Text("点击左上角导入按钮，选择「装船检查表」或「危险货物检查记录」的 .xlsx 文件")
-                Text("冷箱的温度与舱位可在详情页修改，并自动记录修改留痕")
+                Text("请从全船集装箱界面导入冷箱数据，以供显示")
+                Text("或点击左上角导入按钮，选择 COSCO版「装船检查表」或「危险货物检查记录」的 .xlsx 文件")
+                Text("冷箱的温度与位置可在详情页修改，并自动记录修改留痕")
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -223,7 +224,7 @@ struct BayListView: View {
         Section("搜索结果") {
             ForEach(searchResults) { container in
                 Button {
-                    let index = store.layout.groupIndex(forBay: container.bay)
+                    guard let index = store.layout.groupIndex(forBay: container.bay) else { return }
                     path.append(BayGroup(index: index))
                     path.append(container)
                 } label: {

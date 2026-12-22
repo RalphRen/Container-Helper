@@ -105,14 +105,19 @@ struct ReeferDetailView: View {
     private var stowagePosition: StowagePosition { StowagePosition(bay: bay, row: row, tier: tier) }
     private var position: String { stowagePosition.string }
 
-    /// S6：提交前先校验全部输入；任一无效则弹窗提示且不提交，
+    /// S6：提交前先统一校验位置与温度；任一无效则弹窗提示且不提交，
     /// 避免无效位置被补成 "00"、非法温度被清成 nil 而静默覆盖有效数据。
     private func commit() {
         let current = store.container(byNumber: containerNumber)
 
-        guard let nb = validatedPosition(bay, fallback: current?.bay),
-              let nr = validatedPosition(row, fallback: current?.row),
-              let nt = validatedPosition(tier, fallback: current?.tier) else {
+        // 空字段 = 保留原值；随后统一经 StowagePosition 严格入口校验（Bay 1–3 位、Row 0…40、Tier ≤2 位）
+        let resolvedBay = bay.trimmingCharacters(in: .whitespaces).isEmpty ? (current?.bay ?? "") : bay
+        let resolvedRow = row.trimmingCharacters(in: .whitespaces).isEmpty ? (current?.row ?? "") : row
+        let resolvedTier = tier.trimmingCharacters(in: .whitespaces).isEmpty ? (current?.tier ?? "") : tier
+
+        guard let position = StowagePosition(validatingBay: resolvedBay, row: resolvedRow, tier: resolvedTier) else {
+            commitAlertTitle = "无法保存修改"
+            commitAlertMessage = "位置无效：Bay \(resolvedBay) 列 \(resolvedRow) 层 \(resolvedTier)"
             isShowingCommitAlert = true
             return
         }
@@ -132,7 +137,7 @@ struct ReeferDetailView: View {
 
         switch store.updateContainer(
             number: containerNumber,
-            bay: nb, row: nr, tier: nt,
+            bay: position.bay, row: position.row, tier: position.tier,
             temperature: temp
         ) {
         case .success:
@@ -149,25 +154,9 @@ struct ReeferDetailView: View {
             return
         }
 
-        bay = nb
-        row = nr
-        tier = nt
-    }
-
-    /// 位置字段校验：空 = 保留原值；1–2 位数字 = 补零返回；其它 = nil 并记录错误
-    private func validatedPosition(_ text: String, fallback: String?) -> String? {
-        if text.isEmpty {
-            if let fallback { return fallback }
-            commitAlertTitle = "无法保存修改"
-            commitAlertMessage = "位置字段为空且未找到原数据，更新已取消"
-            return nil
-        }
-        guard text.allSatisfy({ $0.isNumber }), (1...2).contains(text.count) else {
-            commitAlertTitle = "无法保存修改"
-            commitAlertMessage = "位置字段无效：\(text)（应为 1–2 位数字）"
-            return nil
-        }
-        return String(format: "%02d", Int(text) ?? 0)
+        bay = position.bay
+        row = position.row
+        tier = position.tier
     }
 
     /// S6：温度解析，兼容 Unicode 减号与本地化小数点（，/，→ .），失败返回 nil
