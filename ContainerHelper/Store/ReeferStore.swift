@@ -3,7 +3,7 @@
 //  ContainerHelper
 //
 //  冷藏箱数据仓库：加载/持久化数据、按贝位组/舱位定位，并记录手动修改日志。
-//  数据来源优先级：已保存的修改 → 内置示例数据。
+//  数据来源优先级：已保存的数据 → 空数据（示例数据需显式载入）。
 //
 
 import Foundation
@@ -41,6 +41,9 @@ final class ReeferStore {
     /// 手动修改记录（最新在前）
     private(set) var modificationLog: [ModificationRecord] = []
 
+    /// 冷箱是否为示例数据（仅显式“载入示例数据”后为 true；任何真实导入后为 false）
+    private(set) var isSampleData: Bool = false
+
     /// M11：按“舱位位置”索引（数据变化时重建），供网格单元格 O(1) 查询
     private(set) var reeferByPosition: [String: ReeferContainer] = [:]
     private(set) var dangerousByPosition: [String: DangerousContainer] = [:]
@@ -57,9 +60,13 @@ final class ReeferStore {
         }
     }
 
-    init() {
+    /// 持久化存储（可注入独立 suite 供测试隔离）
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         // M10：优先读取单一状态快照（原子、单键）
-        if let data = UserDefaults.standard.data(forKey: Keys.state),
+        if let data = defaults.data(forKey: Keys.state),
            let state = try? JSONDecoder().decode(PersistedState.self, from: data) {
             layout = state.layout.normalized
             // 旧持久化数据兜底：按箱号/舱位去重，避免 SwiftUI ForEach 的 id 冲突
@@ -68,9 +75,11 @@ final class ReeferStore {
             shipContainers = Self.dedupe(state.shipContainers, number: { $0.containerNumber }, position: { $0.position }).kept
             shipDeparturePort = state.shipDeparturePort
             modificationLog = state.modificationLog
+            // 迁移推断：旧快照无 isSampleData 字段时，若冷箱仍为未改动的内置示例且无修改记录，视为示例数据
+            isSampleData = state.isSampleData ?? (containers == Self.sampleData && state.modificationLog.isEmpty)
         } else {
             // 兼容旧版本：从独立键加载后立即迁移为快照
-            if let data = UserDefaults.standard.data(forKey: Keys.layout),
+            if let data = defaults.data(forKey: Keys.layout),
                let saved = try? JSONDecoder().decode(ShipLayout.self, from: data) {
                 layout = saved.normalized
             } else {
@@ -82,6 +91,7 @@ final class ReeferStore {
             // 旧键数据兜底去重，避免 SwiftUI ForEach 的 id 冲突
             containers = Self.dedupe(containers, number: { $0.containerNumber }, position: { $0.position }).kept
             dangerousContainers = Self.dedupe(dangerousContainers, number: { $0.containerNumber }, position: { $0.position }).kept
+            isSampleData = false
             persistState()
         }
         // 非持久化筛选：每次启动默认“筛选当前港”（离港地不在 POL 选项中则回退“全部”）
@@ -95,6 +105,12 @@ final class ReeferStore {
     var totalContainerCount: Int { containers.count }
     var twentyFootCount: Int { containers.filter { layout.containerSize(bay: $0.bay) == .twentyFoot }.count }
     var fortyFootCount: Int { containers.filter { layout.containerSize(bay: $0.bay) == .fortyFoot }.count }
+
+    /// 特殊箱是否为空（冷箱与危险品均无数据），用于展示空态
+    var isSpecialCargoEmpty: Bool { containers.isEmpty && dangerousContainers.isEmpty }
+
+    /// 当前冷箱是否为示例数据（用于界面标注“示例数据”）
+    var isShowingSampleData: Bool { isSampleData }
 
     /// 是否已导入危险品数据（决定是否启用危险品相关界面）
     var hasDangerousCargo: Bool { !dangerousContainers.isEmpty }
@@ -337,6 +353,8 @@ final class ReeferStore {
         updated.tier = tier
         updated.temperature = temperature
         containers[index] = updated
+        // 编辑任意冷箱即视为用户数据，退出演示态
+        isSampleData = false
         rebuildIndexes()
 
         modificationLog.insert(
@@ -354,6 +372,26 @@ final class ReeferStore {
         persistState()
     }
 
+    /// 显式载入内置示例数据（仅用于演示），并清空危险品与修改记录。
+    func loadSampleData() {
+        containers = Self.sampleData
+        dangerousContainers = []
+        modificationLog = []
+        isSampleData = true
+        rebuildIndexes()
+        persistState()
+    }
+
+    /// 清空特殊箱数据（冷箱 / 危险品 / 修改记录），保留全船 BAPLIE 数据。
+    func clearSpecialCargoData() {
+        containers = []
+        dangerousContainers = []
+        modificationLog = []
+        isSampleData = false
+        rebuildIndexes()
+        persistState()
+    }
+
     /// 导入冷箱数据：完全替换现有冷箱、清空危险品与修改记录，保留船型设置。
     /// S7：按箱号与舱位去重（保留首次出现），并返回导入统计。
     @discardableResult
@@ -364,6 +402,7 @@ final class ReeferStore {
         containers = kept
         dangerousContainers = []
         modificationLog = []
+        isSampleData = false
         rebuildIndexes()
         persistState()
         return summary
@@ -417,7 +456,7 @@ final class ReeferStore {
         return importFullShipReefers(reefers)
     }
 
-    /// 导入危险品数据：完全替换现有危险品列表，不影响冷箱数据。
+    /// 导入危险品数据：完全替换现有危险品列表；若当前为示例冷箱则一并清除（退出演示态）。
     /// S7：按箱号与舱位去重（保留首次出现），并返回导入统计。
     @discardableResult
     func importDangerousContainers(_ newContainers: [DangerousContainer]) -> ImportSummary {
@@ -425,6 +464,11 @@ final class ReeferStore {
                                                number: { $0.containerNumber },
                                                position: { $0.position })
         dangerousContainers = kept
+        // 导入真实危险品时退出演示态：若当前为示例冷箱，一并清除，避免示例与真实数据混存
+        if isSampleData {
+            containers = []
+        }
+        isSampleData = false
         rebuildIndexes()
         persistState()
         return summary
@@ -494,16 +538,16 @@ final class ReeferStore {
     // MARK: - 加载与持久化
 
     func loadContainers() {
-        if let data = UserDefaults.standard.data(forKey: Keys.containers),
+        if let data = defaults.data(forKey: Keys.containers),
            let decoded = try? JSONDecoder().decode([ReeferContainer].self, from: data) {
             containers = decoded
         } else {
-            containers = Self.sampleData
+            containers = []
         }
     }
 
     private func loadModificationLog() {
-        if let data = UserDefaults.standard.data(forKey: Keys.modificationLog),
+        if let data = defaults.data(forKey: Keys.modificationLog),
            let decoded = try? JSONDecoder().decode([ModificationRecord].self, from: data) {
             modificationLog = decoded
         } else {
@@ -512,7 +556,7 @@ final class ReeferStore {
     }
 
     private func loadDangerousContainers() {
-        if let data = UserDefaults.standard.data(forKey: Keys.dangerousContainers),
+        if let data = defaults.data(forKey: Keys.dangerousContainers),
            let decoded = try? JSONDecoder().decode([DangerousContainer].self, from: data) {
             dangerousContainers = decoded
         } else {
@@ -529,12 +573,13 @@ final class ReeferStore {
                                    shipContainers: shipContainers,
                                    shipDeparturePort: shipDeparturePort,
                                    modificationLog: modificationLog,
-                                   layout: layout)
+                                   layout: layout,
+                                   isSampleData: isSampleData)
         guard let data = try? JSONEncoder().encode(state) else {
             print("⚠️ 持久化失败：状态编码错误")
             return
         }
-        UserDefaults.standard.set(data, forKey: Keys.state)
+        defaults.set(data, forKey: Keys.state)
     }
 
     private static func tempString(_ value: Double?) -> String {
@@ -611,20 +656,23 @@ private struct PersistedState: Codable {
     var shipDeparturePort: String
     var modificationLog: [ModificationRecord]
     var layout: ShipLayout
+    /// 冷箱是否为示例数据；nil 表示旧版本快照（无此字段），需迁移推断
+    var isSampleData: Bool?
 
     enum CodingKeys: String, CodingKey {
-        case containers, dangerousContainers, shipContainers, shipDeparturePort, modificationLog, layout
+        case containers, dangerousContainers, shipContainers, shipDeparturePort, modificationLog, layout, isSampleData
     }
 
     init(containers: [ReeferContainer], dangerousContainers: [DangerousContainer],
          shipContainers: [ShipContainer], shipDeparturePort: String,
-         modificationLog: [ModificationRecord], layout: ShipLayout) {
+         modificationLog: [ModificationRecord], layout: ShipLayout, isSampleData: Bool) {
         self.containers = containers
         self.dangerousContainers = dangerousContainers
         self.shipContainers = shipContainers
         self.shipDeparturePort = shipDeparturePort
         self.modificationLog = modificationLog
         self.layout = layout
+        self.isSampleData = isSampleData
     }
 
     init(from decoder: Decoder) throws {
@@ -635,6 +683,7 @@ private struct PersistedState: Codable {
         shipDeparturePort = try c.decodeIfPresent(String.self, forKey: .shipDeparturePort) ?? ""
         modificationLog = try c.decodeIfPresent([ModificationRecord].self, forKey: .modificationLog) ?? []
         layout = try c.decodeIfPresent(ShipLayout.self, forKey: .layout) ?? ShipLayout()
+        isSampleData = try c.decodeIfPresent(Bool.self, forKey: .isSampleData)
     }
 }
 
@@ -670,7 +719,7 @@ extension ImportSummary {
     }
 }
 
-// MARK: - 内置示例数据（当无已保存数据时使用）
+// MARK: - 内置示例数据（仅在显式“载入示例数据”时使用）
 
 extension ReeferStore {
     static let sampleData: [ReeferContainer] = [

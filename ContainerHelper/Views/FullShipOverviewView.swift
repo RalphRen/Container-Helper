@@ -492,8 +492,11 @@ struct FullShipOverviewView: View {
             Text("尚未导入 BAPLIE 文件")
                 .font(.headline)
             VStack(spacing: 6) {
-                Text("点击左上角导入按钮，选择 .edi 文件以显示全船集装箱")
-                Text("导入后点按导入按钮旁的过滤按钮，以显示本港装货图")
+                Text("点击左上角导入按钮，选择 .edi 文件以显示整个装载计划")
+                Text("导入后点按导入按钮旁的过滤按钮，可以修改筛选项目，默认显示本港装货图")
+                Text("筛选无误后点击下方统计栏内冷箱/危险品数字，以显示筛选后的冷箱/危险品列表")
+                Text("在冷箱列表页面点按右上角导入按钮，以将显示的冷箱列表导入至特殊箱显示功能")
+                Text("冷箱列表页左上角筛选按钮可筛选非空冷箱")
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -570,9 +573,9 @@ struct ShipFilterBar: View {
             }
 
             HStack(spacing: 12) {
-                portPicker(title: "装港 POL", selection: $store.shipFilter.selectedPOL,
+                portPicker(title: "POL", selection: $store.shipFilter.selectedPOL,
                            options: store.shipPOLOptions)
-                portPicker(title: "卸港 POD", selection: $store.shipFilter.selectedPOD,
+                portPicker(title: "POD", selection: $store.shipFilter.selectedPOD,
                            options: store.shipPODOptions)
             }
 
@@ -667,7 +670,7 @@ struct FullShipContainerListView: View {
                               ? "line.3.horizontal.decrease.circle.fill"
                               : "line.3.horizontal.decrease.circle")
                     }
-                    .accessibilityLabel("仅显示有温度的冷箱")
+                    .accessibilityLabel("仅显示非空冷箱")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {

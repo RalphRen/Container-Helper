@@ -6,6 +6,7 @@
 //
 
 import Testing
+import Foundation
 @testable import ContainerHelper
 
 struct ContainerHelperTests {
@@ -50,4 +51,106 @@ struct ContainerHelperTests {
         #expect(ShipStowageGrid.thumbnailColumnWidth(availableWidth: 0, columnCount: 21) == 9)
         #expect(ShipStowageGrid.thumbnailColumnWidth(availableWidth: 163, columnCount: 0) == 9)
     }
+
+    @Test func specialCargoEmptyAndSampleState() {
+        let (store, cleanup) = makeIsolatedStore()
+        defer { cleanup() }
+        // 全新安装：无持久化数据时应处于空态
+        #expect(store.isSpecialCargoEmpty)
+        #expect(!store.isShowingSampleData)
+
+        // 显式载入示例数据后，应被识别为示例数据且不再为空
+        store.loadSampleData()
+        #expect(store.isShowingSampleData)
+        #expect(!store.isSpecialCargoEmpty)
+
+        // 再次清空回到空态
+        store.clearSpecialCargoData()
+        #expect(store.isSpecialCargoEmpty)
+        #expect(!store.isShowingSampleData)
+    }
+
+    @Test func importReplacesSampleData() {
+        let (store, cleanup) = makeIsolatedStore()
+        defer { cleanup() }
+        store.loadSampleData()
+        #expect(store.isShowingSampleData)
+
+        let summary = store.importContainers([
+            ReeferContainer(containerNumber: "TEST1234567", bay: "01", row: "00", tier: "02", temperature: -18.0)
+        ])
+        #expect(summary.imported == 1)
+        #expect(!store.isShowingSampleData)
+    }
+
+    @Test func editSampleClearsFlag() {
+        let (store, cleanup) = makeIsolatedStore()
+        defer { cleanup() }
+        store.loadSampleData()
+        #expect(store.isShowingSampleData)
+
+        // 修改任意示例冷箱后，应退出演示态
+        let result = store.updateContainer(number: "MSCU7304601", bay: "02", row: "00", tier: "04", temperature: -20.0)
+        #expect(result == .success)
+        #expect(!store.isShowingSampleData)
+    }
+
+    @Test func importDangerousClearsSampleReefers() {
+        let (store, cleanup) = makeIsolatedStore()
+        defer { cleanup() }
+        store.loadSampleData()
+        #expect(store.isShowingSampleData)
+
+        let summary = store.importDangerousContainers([
+            DangerousContainer(containerNumber: "ABCU1234567", bay: "01", row: "00", tier: "02",
+                               unNoImoClass: "3", loadUnloadPort: "SIN/USLAX")
+        ])
+        #expect(summary.imported == 1)
+        // 导入真实危险品后退出演示态，并清除示例冷箱，避免混存
+        #expect(!store.isShowingSampleData)
+        #expect(store.totalContainerCount == 0)
+    }
+
+    @Test func migrationInfersSampleData() {
+        let (defaults, cleanup) = makeIsolatedDefaults()
+        defer { cleanup() }
+        // 模拟旧版本快照：无 isSampleData 字段，含未改动的 15 条示例冷箱
+        writeLegacySnapshot(to: defaults)
+        let store = ReeferStore(defaults: defaults)
+        #expect(store.isShowingSampleData)
+    }
+}
+
+// MARK: - 测试隔离与迁移辅助
+
+private func makeIsolatedDefaults() -> (defaults: UserDefaults, cleanup: () -> Void) {
+    let suiteName = "ContainerHelperTests." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suiteName)!
+    let cleanup = { defaults.removePersistentDomain(forName: suiteName) }
+    return (defaults, cleanup)
+}
+
+private func makeIsolatedStore() -> (store: ReeferStore, cleanup: () -> Void) {
+    let (defaults, cleanup) = makeIsolatedDefaults()
+    return (ReeferStore(defaults: defaults), cleanup)
+}
+
+private func writeLegacySnapshot(to defaults: UserDefaults) {
+    let snapshot = LegacySnapshot(containers: ReeferStore.sampleData,
+                                  dangerousContainers: [],
+                                  shipContainers: [],
+                                  shipDeparturePort: "",
+                                  modificationLog: [],
+                                  layout: ShipLayout())
+    defaults.set(try! JSONEncoder().encode(snapshot), forKey: "specialCargoState.v1")
+}
+
+/// 旧版本持久化快照（不含 isSampleData 字段），用于迁移推断测试
+private struct LegacySnapshot: Codable {
+    var containers: [ReeferContainer]
+    var dangerousContainers: [DangerousContainer]
+    var shipContainers: [ShipContainer]
+    var shipDeparturePort: String
+    var modificationLog: [ModificationRecord]
+    var layout: ShipLayout
 }

@@ -479,17 +479,6 @@ enum ReeferLayout {
             .ventilation: ["VENT", "通风"],
         ],
         pinnedFields: [.temperature])
-
-    /// 冷箱（全船清单）：B=位置 C=箱号 F=温度 J=通风
-    static let reeferList: SheetLayout<ReeferField> = SheetLayout(
-        sheetNames: ["冷箱"],
-        columns: [.number: 2, .position: 1, .temperature: 5, .ventilation: 9],
-        headerKeywords: [
-            .number: ["CNTR NO", "箱号"],
-            .position: ["CELL NO", "位置"],
-            .temperature: ["S.T.", "设定温度"],
-            .ventilation: ["VENT", "通风"],
-        ])
 }
 
 /// 危险品工作表布局（列号为 0-based）
@@ -514,12 +503,7 @@ enum ReeferImporter {
         parseReeferRows(cells: cells, layout: ReeferLayout.checkSheet)
     }
 
-    /// 解析「冷箱」工作表（全船冷箱清单）单元格：
-    static func parseReeferListSheet(cells: [[String?]]) -> [ReeferContainer] {
-        parseReeferRows(cells: cells, layout: ReeferLayout.reeferList)
-    }
-
-    /// R3：通用冷箱行解析（列索引可配置），两种工作表共用；
+    /// R3：通用冷箱行解析（列索引可配置）；
     /// 位置统一由 StowagePosition 解析校验（5–6 位纯数字），异常行跳过。
     private static func parseReeferRows(cells: [[String?]],
                                         layout: SheetLayout<ReeferField>) -> [ReeferContainer] {

@@ -16,19 +16,26 @@ struct BayListView: View {
     @State private var isShowingImporter = false
     @State private var isShowingImportAlert = false
     @State private var importAlertMessage = ""
-    @State private var isShowingFullShipConfirm = false
-    @State private var hasLongPressed = false
-    @State private var importMode = ImportMode.normal
+    @State private var isShowingClearConfirm = false
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                summarySection
-                searchSection
-                if searchText.isEmpty {
-                    groupsSection
+            Group {
+                if store.isSpecialCargoEmpty {
+                    emptyStateView
                 } else {
-                    searchResultsSection
+                    List {
+                        if store.isShowingSampleData {
+                            sampleDataBanner
+                        }
+                        summarySection
+                        searchSection
+                        if searchText.isEmpty {
+                            groupsSection
+                        } else {
+                            searchResultsSection
+                        }
+                    }
                 }
             }
             .navigationTitle("特殊箱列表")
@@ -44,34 +51,9 @@ struct BayListView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     Button {
-                        if hasLongPressed {
-                            // 长按已触发，忽略随后的 touch-up 点按
-                            hasLongPressed = false
-                        } else {
-                            importMode = .normal
-                            isShowingImporter = true
-                        }
+                        isShowingImporter = true
                     } label: {
                         Image(systemName: "square.and.arrow.down")
-                    }
-                    .simultaneousGesture(
-                        LongPressGesture(minimumDuration: 0.5)
-                            .onEnded { _ in
-                                hasLongPressed = true
-                                isShowingFullShipConfirm = true
-                            }
-                    )
-                    .alert("提示", isPresented: $isShowingFullShipConfirm) {
-                        Button("取消", role: .cancel) {
-                            hasLongPressed = false
-                        }
-                        Button("确认") {
-                            hasLongPressed = false
-                            importMode = .fullShip
-                            isShowingImporter = true
-                        }
-                    } message: {
-                        Text("确认切换到全船冷箱显示功能")
                     }
 
                     NavigationLink {
@@ -94,17 +76,20 @@ struct BayListView: View {
             .fileImporter(isPresented: $isShowingImporter,
                           allowedContentTypes: [UTType(filenameExtension: "xlsx") ?? .spreadsheet],
                           allowsMultipleSelection: false) { result in
-                switch importMode {
-                case .normal:
-                    handleImport(result)
-                case .fullShip:
-                    handleFullShipImport(result)
-                }
+                handleImport(result)
             }
             .alert("导入结果", isPresented: $isShowingImportAlert) {
                 Button("好", role: .cancel) {}
             } message: {
                 Text(importAlertMessage)
+            }
+            .alert("确认清除", isPresented: $isShowingClearConfirm) {
+                Button("取消", role: .cancel) {}
+                Button("清除", role: .destructive) {
+                    store.clearSpecialCargoData()
+                }
+            } message: {
+                Text("将清空特殊箱的冷箱、危险品与修改记录，且不可撤销。")
             }
         }
     }
@@ -121,6 +106,64 @@ struct BayListView: View {
         return store.containers
             .filter { $0.containerNumber.localizedCaseInsensitiveContains(searchText) }
             .sorted { $0.stowagePosition < $1.stowagePosition }
+    }
+
+    // MARK: - 空态与示例数据提示
+
+    private var emptyStateView: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "shippingbox")
+                .font(.system(size: 48))
+                .foregroundStyle(.secondary)
+            Text("尚未导入特殊箱数据")
+                .font(.headline)
+            VStack(spacing: 6) {
+                Text("点击左上角导入按钮，选择「装船检查表」或「危险货物检查记录」的 .xlsx 文件")
+                Text("冷箱的温度与舱位可在详情页修改，并自动记录修改留痕")
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+
+            HStack(spacing: 12) {
+                Button {
+                    isShowingImporter = true
+                } label: {
+                    Label("导入数据", systemImage: "square.and.arrow.down")
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button {
+                    store.loadSampleData()
+                } label: {
+                    Label("载入示例数据", systemImage: "shippingbox.and.arrow.backward")
+                }
+                .buttonStyle(.bordered)
+            }
+            .padding(.top, 8)
+
+            Text("示例数据仅用于演示，非真实配载")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding()
+    }
+
+    private var sampleDataBanner: some View {
+        Section {
+            HStack(spacing: 8) {
+                Label("示例数据 · 非真实配载", systemImage: "info.circle")
+                    .font(.subheadline)
+                    .foregroundStyle(.orange)
+                Spacer()
+                Button("清除") {
+                    isShowingClearConfirm = true
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.red)
+            }
+        }
     }
 
     // MARK: - 概览统计
@@ -278,8 +321,11 @@ struct BayListView: View {
                     showImportMessage("未在「危险货物检查记录」中解析到危险品数据")
                     return
                 }
+                let wasSample = store.isShowingSampleData
                 let summary = store.importDangerousContainers(dangerous)
-                showImportMessage(summary.message(unit: "危险品箱"))
+                var message = summary.message(unit: "危险品箱")
+                if wasSample { message += "；已清除示例冷箱" }
+                showImportMessage(message)
             } else {
                 showImportMessage("未找到「装船检查表」或「危险货物检查记录」工作表")
             }
@@ -288,35 +334,4 @@ struct BayListView: View {
         }
     }
 
-    /// 全船冷箱导入：读取所选文件的「冷箱」工作表并解析为全船冷箱数据
-    private func handleFullShipImport(_ result: Result<[URL], Error>) {
-        // L3：文件读取与错误提示统一走 loadXLSX(from:)
-        guard let data = loadXLSX(from: result) else { return }
-        do {
-            let sheets = try XLSXReader.sheetNames(in: data)
-            guard let sheet = ReeferLayout.reeferList.matchingSheet(in: sheets) else {
-                showImportMessage("未找到「冷箱」工作表")
-                return
-            }
-            let cells = try XLSXReader.cells(in: data, sheetName: sheet)
-            let containers = ReeferImporter.parseReeferListSheet(cells: cells)
-            guard !containers.isEmpty else {
-                showImportMessage("未在「冷箱」工作表中解析到冷箱数据")
-                return
-            }
-            let summary = store.importFullShipReefers(containers)
-            showImportMessage("已切换到全船冷箱显示：\(summary.message(unit: "冷箱"))，已清空旧数据")
-        } catch {
-            showImportError(error)
-        }
-    }
-}
-
-// MARK: - 导入模式
-
-private enum ImportMode {
-    /// 普通导入：装船检查表 / 危险货物检查记录
-    case normal
-    /// 全船冷箱导入：冷箱工作表
-    case fullShip
 }
